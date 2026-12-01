@@ -104,7 +104,7 @@ export default function Accounts() {
           </div>
 
           {current && (
-            <Card className="overflow-hidden">
+            <Card className="overflow-clip">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
                 <div>
                   <p className="text-[13px] text-muted">{current.name}</p>
@@ -123,7 +123,7 @@ export default function Accounts() {
       )}
 
       {transfers.length > 0 && (
-        <Card className="mt-6 overflow-hidden">
+        <Card className="mt-6 overflow-clip">
           <CardHeader title="Transferências entre contas" subtitle="Não contam como receita nem despesa" />
           <TransactionList items={transfers} limit={10} />
         </Card>

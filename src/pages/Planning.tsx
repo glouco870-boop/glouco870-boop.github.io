@@ -70,7 +70,7 @@ export default function Planning() {
         </div>
       </div>
 
-      <Card className="mt-4 overflow-hidden">
+      <Card className="mt-4 overflow-clip">
         <CardHeader
           title="Orçamento por categoria"
           subtitle={totalBudget ? `Limites somam ${formatMoney(totalBudget)} por mês · clique no limite para editar` : 'Defina limites mensais por categoria — você decide quanto. Clique em “Definir”.'}
@@ -84,7 +84,7 @@ export default function Planning() {
       </Card>
 
       {plan.forecasts.length > 0 && (
-        <Card className="mt-4 overflow-hidden">
+        <Card className="mt-4 overflow-clip">
           <CardHeader title="Previstos no mês" subtitle="Recorrências ainda não lançadas, já consideradas nos cálculos acima" />
           <ul className="divide-y divide-line/70">
             {plan.forecasts.map((f) => (

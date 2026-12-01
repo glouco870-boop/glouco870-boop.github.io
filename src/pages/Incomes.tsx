@@ -38,7 +38,7 @@ export default function Incomes() {
               <Stat label="Recebido" value={paid} />
               <Stat label="A receber" value={pending} />
             </div>
-            <Card className="overflow-hidden">
+            <Card className="overflow-clip">
               <TransactionList
                 items={items}
                 emptyState={<EmptyState icon={<TrendingUp className="size-5" />} title="Nenhuma receita encontrada" description="Ajuste os filtros ou cadastre uma nova receita." action={<Button variant="secondary" onClick={() => openEntry({ kind: 'income' })}>Nova receita</Button>} />}

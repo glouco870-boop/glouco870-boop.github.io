@@ -20,6 +20,9 @@ export function CameraCapture({ onPhoto, onPickFile, onClose }: { onPhoto: (file
   const [phase, setPhase] = useState<Phase>({ kind: 'starting' });
   const [torch, setTorch] = useState<boolean | null>(null); // null = aparelho sem flash controlável
   const [attempt, setAttempt] = useState(0);
+  // A câmera "abre" antes de mandar a primeira imagem: o botão só liga quando o vídeo tem imagem de verdade.
+  const [ready, setReady] = useState(false);
+  const [slow, setSlow] = useState(false);
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -29,6 +32,8 @@ export function CameraCapture({ onPhoto, onPickFile, onClose }: { onPhoto: (file
   useEffect(() => {
     let cancelled = false;
     setPhase({ kind: 'starting' });
+    setReady(false);
+    setSlow(false);
     (async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -39,7 +44,8 @@ export function CameraCapture({ onPhoto, onPickFile, onClose }: { onPhoto: (file
         streamRef.current = stream;
         const video = videoRef.current!;
         video.srcObject = stream;
-        await video.play().catch(() => undefined);
+        // Não espera o play(): em alguns iPhones a promessa demora ou nunca resolve, e a tela travava aqui.
+        video.play().catch(() => undefined);
         const track = stream.getVideoTracks()[0];
         const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & { torch?: boolean };
         setTorch(caps.torch ? false : null);
@@ -65,6 +71,23 @@ export function CameraCapture({ onPhoto, onPickFile, onClose }: { onPhoto: (file
       stop();
     };
   }, [attempt, stop]);
+
+  // Liga o botão assim que chega a primeira imagem; se demorar, avisa e oferece a galeria.
+  useEffect(() => {
+    if (phase.kind !== 'live' || ready) return;
+    const video = videoRef.current;
+    const check = () => { if (video && video.videoWidth > 0 && video.readyState >= 2) setReady(true); };
+    const events = ['loadeddata', 'playing', 'resize', 'canplay'] as const;
+    events.forEach((e) => video?.addEventListener(e, check));
+    const poll = window.setInterval(check, 250);
+    const late = window.setTimeout(() => setSlow(true), 6000);
+    check();
+    return () => {
+      events.forEach((e) => video?.removeEventListener(e, check));
+      window.clearInterval(poll);
+      window.clearTimeout(late);
+    };
+  }, [phase.kind, ready]);
 
   // Esc fecha; a tela de trás não rola enquanto a câmera está aberta.
   useEffect(() => {
@@ -95,7 +118,10 @@ export function CameraCapture({ onPhoto, onPickFile, onClose }: { onPhoto: (file
     const video = videoRef.current;
     const box = boxRef.current?.getBoundingClientRect();
     const frame = frameRef.current?.getBoundingClientRect();
-    if (!video || !box || !frame || !video.videoWidth) return;
+    if (!video || !box || !frame || !video.videoWidth) {
+      setReady(false); // sem imagem ainda: volta a mostrar "Abrindo a câmera…" em vez de não fazer nada
+      return;
+    }
     const { sx, sy, sw, sh } = frameToVideoRect(
       { width: video.videoWidth, height: video.videoHeight },
       { width: box.width, height: box.height },
@@ -149,7 +175,11 @@ export function CameraCapture({ onPhoto, onPickFile, onClose }: { onPhoto: (file
               className="absolute left-1/2 top-1/2 h-[72%] w-[86%] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border-2 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
             />
             <p className="absolute inset-x-0 bottom-4 px-6 text-center text-[13px] text-white/90">
-              {phase.kind === 'starting' ? 'Abrindo a câmera…' : 'Enquadre a nota inteira na moldura, reta e com boa luz.'}
+              {!ready
+                ? slow
+                  ? 'A câmera está demorando para abrir. Toque em Galeria para escolher uma foto, ou feche e tente de novo.'
+                  : 'Abrindo a câmera…'
+                : 'Enquadre a nota inteira na moldura, reta e com boa luz.'}
             </p>
           </>
         )}
@@ -188,7 +218,7 @@ export function CameraCapture({ onPhoto, onPickFile, onClose }: { onPhoto: (file
             </button>
             <button
               onClick={shoot}
-              disabled={phase.kind !== 'live'}
+              disabled={phase.kind !== 'live' || !ready}
               aria-label="Tirar foto"
               className="mx-auto flex size-[72px] items-center justify-center rounded-full border-4 border-white/90 transition-transform active:scale-90 disabled:opacity-40"
             >

@@ -142,7 +142,7 @@ export default function Dashboard() {
           <CardHeader title="Alertas" subtitle={alerts.length ? `${alerts.length} ponto(s) de atenção` : undefined} />
           <AlertsPanel alerts={alerts} />
         </Card>
-        <Card className="overflow-hidden">
+        <Card className="overflow-clip">
           <CardHeader title="Últimos lançamentos" action={<Link to="/relatorios" className="flex items-center gap-1 text-xs font-medium text-brand hover:underline">Ver todos <ArrowRight className="size-3" /></Link>} />
           <TransactionList items={recent} limit={6} emptyState={<p className="px-5 pb-6 text-sm text-muted">Nenhum lançamento ainda.</p>} />
         </Card>

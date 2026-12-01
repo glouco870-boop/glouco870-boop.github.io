@@ -54,7 +54,7 @@ export default function Reserve() {
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.3fr_1fr]">
-        <Card className="relative overflow-hidden p-6">
+        <Card className="relative overflow-clip p-6">
           <div className="absolute -right-10 -top-10 size-44 rounded-full bg-brand-soft" aria-hidden />
           <div className="relative">
             <p className="flex items-center gap-2 text-[13px] text-muted"><PiggyBank className="size-4 text-brand" /> Saldo guardado</p>
@@ -113,7 +113,7 @@ export default function Reserve() {
         </Card>
       </div>
 
-      <Card className="mt-4 overflow-hidden">
+      <Card className="mt-4 overflow-clip">
         <CardHeader title="Histórico de movimentações" subtitle="Clique em uma movimentação para editar ou corrigir" />
         <TransactionList
           items={movements}

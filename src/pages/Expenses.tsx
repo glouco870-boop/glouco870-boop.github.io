@@ -65,7 +65,7 @@ export default function Expenses() {
               <Stat label="Pago" value={paid} />
               <Stat label="Pendente" value={pending} />
             </div>
-            <Card className="overflow-hidden">
+            <Card className="overflow-clip">
               <TransactionList
                 items={items}
                 emptyState={<EmptyState icon={<TrendingDown className="size-5" />} title="Nenhuma despesa encontrada" description="Ajuste os filtros ou cadastre uma nova despesa." action={<Button variant="secondary" onClick={() => openEntry({ kind: 'expense' })}>Nova despesa</Button>} />}
@@ -97,7 +97,7 @@ function DuePanel() {
   };
 
   const Section = ({ title, list, tone }: { title: string; list: typeof bills; tone: 'neg' | 'warn' }) => (
-    <Card className="overflow-hidden">
+    <Card className="overflow-clip">
       <CardHeader title={title} subtitle={`${list.length} conta(s) · ${formatMoney(list.reduce((a, b) => a + b.amount, 0))}`} />
       {list.length ? (
         <ul className="divide-y divide-line/70">
@@ -213,7 +213,7 @@ function CalendarPanel() {
           <span className="flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-neg" /> Atrasado</span>
         </div>
       </Card>
-      <Card className="overflow-hidden">
+      <Card className="overflow-clip">
         <CardHeader title={formatDateShort(selected)} subtitle={formatWeekday(selected)} />
         {dayItems.length ? (
           <ul className="divide-y divide-line/70">
@@ -315,7 +315,7 @@ function PaymentHistory() {
         </select>
         <p className="text-sm text-muted">{paid.length} pagamento(s) · <span className="num font-medium text-ink">{formatMoney(paid.reduce((a, t) => a + t.amount_cents, 0))}</span></p>
       </div>
-      <Card className="overflow-hidden">
+      <Card className="overflow-clip">
         <TransactionList items={paid} emptyState={<EmptyState icon={<TrendingDown className="size-5" />} title="Nenhum pagamento registrado" />} />
       </Card>
     </div>

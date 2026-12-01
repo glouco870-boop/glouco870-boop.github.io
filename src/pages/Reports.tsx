@@ -158,7 +158,7 @@ export default function Reports() {
             </Card>
           )}
 
-          <Card className="overflow-hidden">
+          <Card className="overflow-clip">
             <CardHeader title="Lançamentos do período" />
             <TransactionList items={report.rows} emptyState={<EmptyState icon={<Filter className="size-5" />} title="Nenhum lançamento com esses filtros" />} />
           </Card>

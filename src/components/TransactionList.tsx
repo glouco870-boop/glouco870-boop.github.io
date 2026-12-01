@@ -1,5 +1,6 @@
 import { Check, Copy, Layers, MoreHorizontal, Pencil, Repeat, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useFinance } from '@/store/finance';
 import { formatDate, formatDateShort, todayISO } from '@/domain/dates';
 import { RECURRENCE_LABEL, type Transaction } from '@/domain/types';
@@ -53,57 +54,101 @@ export async function deleteWithConfirm(t: Transaction) {
 }
 
 function RowMenu({ t }: { t: Transaction }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const setStatus = useFinance((s) => s.setTransactionStatus);
+  const open = pos != null;
+  const close = () => setPos(null);
+
+  // Fecha ao tocar fora, rolar a página ou apertar Esc.
   useEffect(() => {
     if (!open) return;
-    const h = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
+    const outside = (e: Event) => {
+      const n = e.target as Node;
+      if (!menuRef.current?.contains(n) && !buttonRef.current?.contains(n)) close();
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', esc);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', esc);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
   }, [open]);
 
+  function toggle(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (open) return close();
+    const r = buttonRef.current!.getBoundingClientRect();
+    const MENU_W = 208;
+    const MENU_H = 200;
+    // Abre para cima quando não cabe embaixo (ex.: perto da barra inferior do celular).
+    const up = r.bottom + MENU_H + 72 > window.innerHeight;
+    setPos({ top: up ? r.top - 4 : r.bottom + 4, left: Math.max(8, Math.min(r.right - MENU_W, window.innerWidth - MENU_W - 8)), up });
+  }
+
   const toggleStatus = async () => {
-    setOpen(false);
+    close();
     const res = await setStatus(t.id, t.status === 'paid' ? 'pending' : 'paid');
     if (!res.ok) toast.error(res.errors[0]);
     else toast.success(t.status === 'paid' ? 'Marcado como pendente.' : t.kind === 'income' ? 'Marcada como recebida.' : 'Marcada como paga.');
   };
 
   return (
-    <div ref={ref} className="relative">
-      <button aria-label="Ações" onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }} className="flex size-8 items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-ink">
+    <>
+      <button
+        ref={buttonRef}
+        aria-label="Ações"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={toggle}
+        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-ink"
+      >
         <MoreHorizontal className="size-4" />
       </button>
-      {open && (
-        <div className="absolute right-0 top-9 z-20 w-52 rounded-xl bg-surface p-1 shadow-[var(--shadow-pop)] animate-scale-in" onClick={(e) => e.stopPropagation()}>
-          {(t.kind === 'expense' || t.kind === 'income') && (
-            <MenuItem icon={t.status === 'paid' ? Undo2 : Check} onClick={toggleStatus}>
-              {t.status === 'paid' ? 'Marcar como pendente' : t.kind === 'income' ? 'Marcar como recebida' : 'Marcar como paga'}
-            </MenuItem>
-          )}
-          <MenuItem icon={Pencil} onClick={() => { setOpen(false); openEntry({ kind: t.kind, editing: t }); }}>Editar</MenuItem>
-          {!t.installment_group && (
-            <MenuItem
-              icon={Copy}
-              onClick={() => {
-                setOpen(false);
-                const { id: _id, created_at: _c, updated_at: _u, created_by: _b, household_id: _h, ...rest } = t;
-                openEntry({ kind: t.kind, defaults: { ...rest, date: todayISO(), recurrence: 'none', recurrence_parent_id: null, occurrence_date: null, is_demo: false } });
-              }}
-            >
-              Duplicar
-            </MenuItem>
-          )}
-          <MenuItem icon={Trash2} danger onClick={() => { setOpen(false); deleteWithConfirm(t); }}>Excluir</MenuItem>
-        </div>
-      )}
-    </div>
+      {pos &&
+        createPortal(
+          // Fica fora do cartão (portal) para não ser cortado pelas bordas dele.
+          <div
+            ref={menuRef}
+            role="menu"
+            className="fixed z-[55] w-52 rounded-xl bg-surface p-1 shadow-[var(--shadow-pop)] animate-scale-in"
+            style={{ left: pos.left, ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }) }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {(t.kind === 'expense' || t.kind === 'income') && (
+              <MenuItem icon={t.status === 'paid' ? Undo2 : Check} onClick={toggleStatus}>
+                {t.status === 'paid' ? 'Marcar como pendente' : t.kind === 'income' ? 'Marcar como recebida' : 'Marcar como paga'}
+              </MenuItem>
+            )}
+            <MenuItem icon={Pencil} onClick={() => { close(); openEntry({ kind: t.kind, editing: t }); }}>Editar</MenuItem>
+            {!t.installment_group && (
+              <MenuItem
+                icon={Copy}
+                onClick={() => {
+                  close();
+                  const { id: _id, created_at: _c, updated_at: _u, created_by: _b, household_id: _h, ...rest } = t;
+                  openEntry({ kind: t.kind, defaults: { ...rest, date: todayISO(), recurrence: 'none', recurrence_parent_id: null, occurrence_date: null, is_demo: false } });
+                }}
+              >
+                Duplicar
+              </MenuItem>
+            )}
+            <MenuItem icon={Trash2} danger onClick={() => { close(); deleteWithConfirm(t); }}>Excluir</MenuItem>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
 const MenuItem = ({ icon: Icon, children, onClick, danger }: { icon: typeof Check; children: React.ReactNode; onClick: () => void; danger?: boolean }) => (
-  <button onClick={onClick} className={cn('flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] hover:bg-subtle', danger ? 'text-neg' : 'text-ink-2')}>
+  <button role="menuitem" onClick={onClick} className={cn('flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[13px] hover:bg-subtle', danger ? 'text-neg' : 'text-ink-2')}>
     <Icon className="size-4" /> {children}
   </button>
 );

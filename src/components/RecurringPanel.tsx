@@ -29,7 +29,7 @@ export function RecurringPanel({ kind }: { kind: 'income' | 'expense' }) {
 
   return (
     <div className="space-y-4">
-      <Card className="overflow-hidden">
+      <Card className="overflow-clip">
         <CardHeader title="Aguardando lançamento" subtitle="Ocorrências previstas até o fim do mês (inclui atrasadas). Nada é lançado automaticamente." />
         {pending.length ? (
           <ul className="divide-y divide-line/70">
@@ -55,7 +55,7 @@ export function RecurringPanel({ kind }: { kind: 'income' | 'expense' }) {
         )}
       </Card>
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-clip">
         <CardHeader title={kind === 'income' ? 'Receitas recorrentes' : 'Despesas recorrentes'} subtitle={`${templates.length} cadastrada(s)`} />
         {templates.length ? (
           <ul className="divide-y divide-line/70">

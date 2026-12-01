@@ -122,23 +122,33 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
-export const ErrorList = ({ errors }: { errors: string[] }) =>
-  errors.length ? (
-    <div role="alert" className="rounded-lg border border-neg/20 bg-neg-soft px-3 py-2 text-[13px] text-neg">
+/** Lista de erros de um formulário. Ao aparecer, rola até ela — no celular ficaria escondida abaixo da tela. */
+export function ErrorList({ errors }: { errors: string[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const key = errors.join('|');
+  useEffect(() => {
+    if (key) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [key]);
+  if (!errors.length) return null;
+  return (
+    <div ref={ref} role="alert" className="animate-shake rounded-lg border border-neg/20 bg-neg-soft px-3 py-2 text-[13px] text-neg">
       {errors.length === 1 ? errors[0] : (
         <ul className="list-disc pl-4 space-y-0.5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
       )}
     </div>
-  ) : null;
+  );
+}
 
 // ───────────────────────────── Modal / folha ─────────────────────────────
 export function Modal({ open, onClose, title, children, footer, size = 'md' }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' }) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current();
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
     setTimeout(() => panel.current?.querySelector<HTMLElement>('input:not([type=hidden]),select,textarea,button[type=submit]')?.focus(), 30);
@@ -147,7 +157,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
       document.body.style.overflow = '';
       prev?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
