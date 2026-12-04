@@ -30,15 +30,16 @@ export default function Dashboard() {
 
   if (accounts.length === 0 && transactions.length === 0) return <Welcome />;
 
-  const spentShare = t.income > 0 ? (t.expense / t.income) * 100 : null;
+  // O recado acompanha o saldo: só o que já foi recebido e pago.
+  const spentShare = t.incomePaid > 0 ? (t.expensePaid / t.incomePaid) * 100 : null;
   const verdict =
-    t.income === 0 && t.expense === 0
-      ? { tone: 'neutral', text: 'Ainda não há receitas ou despesas lançadas neste mês.' }
-      : t.income === 0
-        ? { tone: 'neg', text: `Vocês gastaram ${formatMoney(t.expense)} e ainda não lançaram receitas neste mês.` }
-        : t.net >= 0
-          ? { tone: 'pos', text: `Vocês estão gastando menos do que recebem: ${formatPct(spentShare!, 0)} da receita foi usada e sobraram ${formatMoney(t.net)}.` }
-          : { tone: 'neg', text: `Atenção: as despesas superaram as receitas em ${formatMoney(-t.net)} neste mês.` };
+    t.incomePaid === 0 && t.expensePaid === 0
+      ? { tone: 'neutral', text: t.income || t.expense ? 'Ainda não há nada pago ou recebido neste mês — só lançamentos pendentes.' : 'Ainda não há receitas ou despesas lançadas neste mês.' }
+      : t.incomePaid === 0
+        ? { tone: 'neg', text: `Vocês pagaram ${formatMoney(t.expensePaid)} e ainda não receberam nada neste mês.` }
+        : t.netPaid >= 0
+          ? { tone: 'pos', text: `Vocês estão gastando menos do que recebem: ${formatPct(spentShare!, 0)} do que entrou já foi usado e sobraram ${formatMoney(t.netPaid)}.` }
+          : { tone: 'neg', text: `Atenção: o que foi pago passou o que entrou em ${formatMoney(-t.netPaid)} neste mês.` };
 
   return (
     <div className="space-y-6">
@@ -53,12 +54,18 @@ export default function Dashboard() {
       {/* ── Saldos ── */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.4fr_1fr]">
         <Card className="p-5 sm:p-6">
-          {/* Saldo = só o que foi lançado no mês escolhido (receitas − despesas). A Caixinha fica separada. */}
+          {/* Saldo = o que já entrou − o que já foi pago no mês escolhido. Pendentes ficam de fora; a Caixinha também. */}
           <div className="flex items-center gap-2 text-[13px] text-muted"><Wallet className="size-4" /> Saldo do mês</div>
           <p className="num mt-2 text-[34px] font-semibold leading-none tracking-tight sm:text-[40px]">
-            <Money cents={t.net} tone={t.net < 0 ? 'neg' : 'none'} />
+            <Money cents={t.netPaid} tone={t.netPaid < 0 ? 'neg' : 'none'} />
           </p>
-          <p className="mt-2 text-xs text-muted">{formatMoney(t.income)} de receitas − {formatMoney(t.expense)} de despesas · a Caixinha não entra</p>
+          <p className="mt-2 text-xs text-muted">{formatMoney(t.incomePaid)} recebido − {formatMoney(t.expensePaid)} pago · a Caixinha não entra</p>
+          {(t.expensePending > 0 || t.incomePending > 0) && (
+            <p className="mt-1 text-xs text-muted">
+              Ainda {[t.expensePending > 0 && `a pagar ${formatMoney(t.expensePending)}`, t.incomePending > 0 && `a receber ${formatMoney(t.incomePending)}`].filter(Boolean).join(' · ')}
+              {' '}→ previsto no fim do mês: <span className="num font-medium text-ink-2">{formatMoney(t.net)}</span>
+            </p>
+          )}
           <div className={cn('mt-5 flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-[13px]', verdict.tone === 'pos' ? 'bg-pos-soft text-pos' : verdict.tone === 'neg' ? 'bg-neg-soft text-neg' : 'bg-subtle text-ink-2')}>
             <span className="mt-1 size-2 shrink-0 rounded-full bg-current" />
             {verdict.text}
@@ -88,7 +95,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Receitas do mês" value={t.income} delta={variation(t.income, prev.income)} />
         <Kpi label="Despesas do mês" value={t.expense} delta={variation(t.expense, prev.expense)} inverse sub={t.expensePending ? `${formatMoney(t.expensePending)} pendente` : undefined} />
-        <Kpi label="Sobrou no mês" value={t.net} delta={variation(t.net, prev.net)} signed sub={t.income ? `${formatPct(t.savingsRate, 0)} da receita` : undefined} />
+        <Kpi label="Sobra prevista" value={t.net} delta={variation(t.net, prev.net)} signed sub={t.income ? `${formatPct(t.savingsRate, 0)} da receita` : undefined} />
         <Kpi
           label="Guardado no mês"
           value={t.reserveNet}
@@ -120,9 +127,9 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Saldo de cada mês" subtitle="Receitas − despesas lançadas no mês (sem a Caixinha)" />
+          <CardHeader title="Saldo de cada mês" subtitle="Recebido − pago em cada mês (sem pendentes e sem a Caixinha)" />
           <div className="px-3 pb-4">
-            <TrendLines data={series} series={[{ key: 'net', name: 'Saldo do mês', color: SERIES.net }]} />
+            <TrendLines data={series} series={[{ key: 'netPaid', name: 'Saldo do mês', color: SERIES.net }]} />
           </div>
         </Card>
         <Card>

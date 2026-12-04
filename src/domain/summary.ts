@@ -7,8 +7,12 @@ export interface PeriodTotals {
   expense: Cents;
   expensePaid: Cents;
   expensePending: Cents;
-  /** Receitas − despesas */
+  incomePaid: Cents;
+  incomePending: Cents;
+  /** Receitas − despesas (inclui pendentes: é a previsão do mês) */
   net: Cents;
+  /** Recebido − pago: o saldo de verdade do mês, sem pendentes */
+  netPaid: Cents;
   reserveDeposits: Cents;
   reserveWithdrawals: Cents;
   /** Depósitos − retiradas na Caixinha */
@@ -23,7 +27,10 @@ export function periodTotals(txs: Transaction[], from: ISODate, to: ISODate): Pe
     expense: 0,
     expensePaid: 0,
     expensePending: 0,
+    incomePaid: 0,
+    incomePending: 0,
     net: 0,
+    netPaid: 0,
     reserveDeposits: 0,
     reserveWithdrawals: 0,
     reserveNet: 0,
@@ -34,6 +41,8 @@ export function periodTotals(txs: Transaction[], from: ISODate, to: ISODate): Pe
     switch (tx.kind) {
       case 'income':
         t.income += tx.amount_cents;
+        if (tx.status === 'paid') t.incomePaid += tx.amount_cents;
+        else t.incomePending += tx.amount_cents;
         break;
       case 'expense':
         t.expense += tx.amount_cents;
@@ -50,6 +59,7 @@ export function periodTotals(txs: Transaction[], from: ISODate, to: ISODate): Pe
     }
   }
   t.net = t.income - t.expense;
+  t.netPaid = t.incomePaid - t.expensePaid;
   t.reserveNet = t.reserveDeposits - t.reserveWithdrawals;
   t.savingsRate = t.income > 0 ? (t.net / t.income) * 100 : 0;
   return t;
@@ -94,6 +104,7 @@ export interface MonthPoint {
   income: Cents;
   expense: Cents;
   net: Cents;
+  netPaid: Cents;
   reserveNet: Cents;
   /** Saldo das contas no fim do mês */
   available: Cents;
@@ -109,7 +120,7 @@ export function monthlySeries(txs: Transaction[], accounts: Account[], months: M
     const end = monthEnd(m);
     const available = totalAvailable(accounts, txs, end);
     const reserve = reserveBalance(txs, end);
-    return { month: m, income: t.income, expense: t.expense, net: t.net, reserveNet: t.reserveNet, available, reserve, netWorth: available + reserve };
+    return { month: m, income: t.income, expense: t.expense, net: t.net, netPaid: t.netPaid, reserveNet: t.reserveNet, available, reserve, netWorth: available + reserve };
   });
 }
 
