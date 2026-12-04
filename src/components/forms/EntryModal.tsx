@@ -97,7 +97,7 @@ function EntryForm({ req, onClose }: { req: EntryRequest; onClose: () => void })
       amount_cents: amountCents,
       date,
       category_id: isFlow ? categoryId || null : null,
-      account_id: accountId || null,
+      account_id: (kind === 'income' ? accountId || activeAccounts.find((a) => !a.archived)?.id : accountId) || null,
       to_account_id: kind === 'transfer' ? toAccountId || null : null,
       payment_method: kind === 'expense' ? paymentMethod : null,
       expense_type: kind === 'expense' ? expenseType : null,
@@ -139,7 +139,7 @@ function EntryForm({ req, onClose }: { req: EntryRequest; onClose: () => void })
   }
 
   const accountLabel =
-    kind === 'income' ? 'Conta de destino' : kind === 'expense' ? 'Conta utilizada' : kind === 'reserve_deposit' ? 'Sai da conta' : kind === 'reserve_withdrawal' ? 'Volta para a conta' : 'Conta de origem';
+    kind === 'expense' ? 'Conta utilizada' : kind === 'reserve_deposit' ? 'Sai da conta' : kind === 'reserve_withdrawal' ? 'Volta para a conta' : 'Conta de origem';
 
   return (
     <Modal
@@ -214,12 +214,15 @@ function EntryForm({ req, onClose }: { req: EntryRequest; onClose: () => void })
             </Field>
           )}
 
-          <Field label={accountLabel} hint={accountId && balances.has(accountId) ? `Saldo atual: ${formatMoney(balances.get(accountId)!)}` : undefined}>
-            <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-              {kind === 'expense' && status === 'pending' && <option value="">Definir depois</option>}
-              {activeAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </Select>
-          </Field>
+          {/* Receita não pergunta a conta: entra na conta principal (ou mantém a que já tinha, ao editar). */}
+          {kind !== 'income' && (
+            <Field label={accountLabel} hint={accountId && balances.has(accountId) ? `Saldo atual: ${formatMoney(balances.get(accountId)!)}` : undefined}>
+              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                {kind === 'expense' && status === 'pending' && <option value="">Definir depois</option>}
+                {activeAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </Select>
+            </Field>
+          )}
 
           {kind === 'transfer' && (
             <Field label="Conta de destino">
