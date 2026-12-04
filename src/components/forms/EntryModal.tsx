@@ -97,7 +97,8 @@ function EntryForm({ req, onClose }: { req: EntryRequest; onClose: () => void })
       amount_cents: amountCents,
       date,
       category_id: isFlow ? categoryId || null : null,
-      account_id: (kind === 'income' ? accountId || activeAccounts.find((a) => !a.archived)?.id : accountId) || null,
+      // Vazio = o app escolhe a conta principal (ou cria a "Casa") na hora de salvar.
+      account_id: (kind === 'income' || !showAccount ? accountId || activeAccounts.find((a) => !a.archived)?.id : accountId) || null,
       to_account_id: kind === 'transfer' ? toAccountId || null : null,
       payment_method: kind === 'expense' ? paymentMethod : null,
       expense_type: kind === 'expense' ? expenseType : null,
@@ -127,16 +128,20 @@ function EntryForm({ req, onClose }: { req: EntryRequest; onClose: () => void })
     onClose();
   }
 
-  if (accounts.length === 0) {
+  // Transferência só faz sentido com duas contas; o resto funciona sem conta nenhuma (o app usa a conta "Casa").
+  if (kind === 'transfer' && activeAccounts.filter((a) => !a.archived).length < 2) {
     return (
       <Modal open onClose={onClose} title={TITLES[kind].new} size="sm">
-        <p className="text-sm text-ink-2">Antes de registrar lançamentos, cadastre pelo menos uma conta (ex.: conta corrente, Nubank).</p>
-        <div className="mt-4 flex justify-end">
+        <p className="text-sm text-ink-2">Para transferir entre contas, cadastre pelo menos duas contas (ex.: conta corrente e Nubank).</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => { setKind('expense'); }}>Voltar</Button>
           <Button onClick={() => { onClose(); navigate('/contas?nova=1'); }}>Cadastrar conta</Button>
         </div>
       </Modal>
     );
   }
+  // Com uma conta só (ou nenhuma), não há o que escolher: o campo some.
+  const showAccount = kind === 'transfer' || activeAccounts.filter((a) => !a.archived).length > 1 || (!!accountId && !activeAccounts.some((a) => a.id === accountId && !a.archived));
 
   const accountLabel =
     kind === 'expense' ? 'Conta utilizada' : kind === 'reserve_deposit' ? 'Sai da conta' : kind === 'reserve_withdrawal' ? 'Volta para a conta' : 'Conta de origem';
@@ -215,7 +220,7 @@ function EntryForm({ req, onClose }: { req: EntryRequest; onClose: () => void })
           )}
 
           {/* Receita não pergunta a conta: entra na conta principal (ou mantém a que já tinha, ao editar). */}
-          {kind !== 'income' && (
+          {kind !== 'income' && showAccount && (
             <Field label={accountLabel} hint={accountId && balances.has(accountId) ? `Saldo atual: ${formatMoney(balances.get(accountId)!)}` : undefined}>
               <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
                 {kind === 'expense' && status === 'pending' && <option value="">Definir depois</option>}

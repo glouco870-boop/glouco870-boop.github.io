@@ -13,6 +13,7 @@ import { MonthPicker } from '@/components/ui/MonthPicker';
 import { CategoryBreakdown, MonthlyBars, SERIES, TrendLines } from '@/components/charts';
 import { AlertsPanel } from '@/components/AlertsPanel';
 import { TransactionList } from '@/components/TransactionList';
+import { openEntry } from '@/components/forms/EntryModal';
 
 export default function Dashboard() {
   const [month, setMonth] = useState<MonthKey>(currentMonth());
@@ -169,16 +170,15 @@ function Kpi({ label, value, delta, inverse, signed, sub, progress }: { label: s
 
 function Welcome() {
   const loadDemo = useFinance((s) => s.loadDemo);
-  const navigate = useNavigate();
   return (
     <Card className="mx-auto max-w-xl">
       <EmptyState
         icon={<Receipt className="size-5" />}
         title="Bem-vindos ao controle financeiro da família"
-        description="Comece cadastrando as contas que vocês usam (conta corrente, Nubank, poupança…) com o saldo atual. Depois é só lançar receitas e despesas."
+        description="Comece lançando as receitas e despesas da casa. Não precisa cadastrar conta de banco."
         action={
           <div className="flex flex-col items-center gap-3">
-            <Button icon={<Plus className="size-4" />} onClick={() => navigate('/contas?nova=1')}>Cadastrar primeira conta</Button>
+            <Button icon={<Plus className="size-4" />} onClick={() => openEntry({ kind: 'expense' })}>Fazer o primeiro lançamento</Button>
             <button
               className="text-[13px] text-muted underline-offset-2 hover:text-ink hover:underline"
               onClick={async () => {

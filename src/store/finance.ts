@@ -7,7 +7,7 @@ import { setActiveCurrency } from '@/domain/money';
 import type { Account, Budget, Category, FinanceSnapshot, Household, RetirementParams, RetirementScenario, Transaction, TxStatus } from '@/domain/types';
 import { todayISO } from '@/domain/dates';
 import { dedupeKey, type ImportRow } from '@/domain/sheetImport';
-import { HISTORY_ACCOUNT_NAME, IMPORT_CATEGORY_STYLE } from '@/data/defaults';
+import { HISTORY_ACCOUNT_NAME, HOUSE_ACCOUNT_NAME, IMPORT_CATEGORY_STYLE } from '@/data/defaults';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -88,6 +88,32 @@ export const useFinance = create<FinanceState>((set, get) => {
     recurrence_end: d.recurrence !== 'none' ? d.recurrence_end || null : null,
   });
 
+  /**
+   * A família não precisa cadastrar contas: quando não há nenhuma ativa, o app cria (ou reativa) a conta "Casa"
+   * e usa ela por baixo dos panos, só para o saldo fechar.
+   */
+  const ensureHouseAccount = async (): Promise<string> => {
+    const { repo, hid } = ctx();
+    const active = get().accounts.find((a) => !a.archived);
+    if (active) return active.id;
+    const old = get().accounts.find((a) => a.name === HOUSE_ACCOUNT_NAME);
+    if (old) {
+      await repo.update('accounts', old.id, { archived: false });
+      set({ accounts: get().accounts.map((a) => (a.id === old.id ? { ...a, archived: false } : a)) });
+      return old.id;
+    }
+    const row: Account = { id: crypto.randomUUID(), household_id: hid, name: HOUSE_ACCOUNT_NAME, type: 'other', institution: null, initial_balance_cents: 0, color: '#5b21b6', archived: false, is_demo: false, created_at: now() };
+    await repo.insert('accounts', [row]);
+    set({ accounts: [...get().accounts, row] });
+    return row.id;
+  };
+
+  /** Preenche a conta quando o lançamento precisa de uma e a pessoa não escolheu. */
+  const withAccount = async (d: TxDraft): Promise<TxDraft> => {
+    const needs = d.kind !== 'transfer' && (d.kind !== 'expense' || d.status === 'paid');
+    return needs && !d.account_id ? { ...d, account_id: await ensureHouseAccount() } : d;
+  };
+
   return {
     ...empty,
     status: 'idle',
@@ -123,7 +149,7 @@ export const useFinance = create<FinanceState>((set, get) => {
     async saveTransaction(draft, editingId) {
       try {
         const { repo } = ctx();
-        const d = normalize(draft);
+        const d = await withAccount(normalize(draft));
         const errors = validateTransaction(d, { accounts: get().accounts, transactions: get().transactions, editingId });
         if (errors.length) return { ok: false, errors };
         if (editingId) {
@@ -146,7 +172,7 @@ export const useFinance = create<FinanceState>((set, get) => {
       try {
         const { repo } = ctx();
         if (!Number.isInteger(count) || count < 2 || count > 120) return { ok: false, errors: ['Número de parcelas deve ser entre 2 e 120.'] };
-        const d = normalize({ ...draft, recurrence: 'none' });
+        const d = firstPaid ? await withAccount(normalize({ ...draft, recurrence: 'none', status: 'paid' })) : normalize({ ...draft, recurrence: 'none' });
         if (d.amount_cents < count) return { ok: false, errors: ['Valor muito baixo para o número de parcelas.'] };
         const errors = validateTransaction({ ...d, status: firstPaid ? 'paid' : 'pending' }, { accounts: get().accounts, transactions: get().transactions });
         if (errors.length) return { ok: false, errors };
@@ -167,7 +193,7 @@ export const useFinance = create<FinanceState>((set, get) => {
         if (get().transactions.some((t) => t.recurrence_parent_id === tpl.id && t.occurrence_date === occ.date)) {
           return { ok: false, errors: ['Esta ocorrência já foi lançada.'] };
         }
-        const d = normalize({
+        const d = await withAccount(normalize({
           ...tpl,
           date: occ.date,
           status: tpl.kind === 'expense' ? 'paid' : 'paid',
@@ -178,7 +204,7 @@ export const useFinance = create<FinanceState>((set, get) => {
           installment_number: null,
           installment_total: null,
           is_demo: tpl.is_demo,
-        });
+        }));
         const errors = validateTransaction(d, { accounts: get().accounts, transactions: get().transactions });
         if (errors.length) return { ok: false, errors };
         const row: Transaction = { ...baseTx(), ...d, recurrence_parent_id: tpl.id, occurrence_date: occ.date, id: crypto.randomUUID() };
@@ -195,9 +221,9 @@ export const useFinance = create<FinanceState>((set, get) => {
         const { repo } = ctx();
         const tx = get().transactions.find((t) => t.id === id);
         if (!tx) return { ok: false, errors: ['Lançamento não encontrado.'] };
-        if (status === 'paid' && !tx.account_id) return { ok: false, errors: ['Informe a conta utilizada antes de marcar como paga (edite o lançamento).'] };
-        await repo.update('transactions', id, { status });
-        set({ transactions: get().transactions.map((t) => (t.id === id ? { ...t, status } : t)) });
+        const account_id = status === 'paid' && !tx.account_id ? await ensureHouseAccount() : tx.account_id;
+        await repo.update('transactions', id, { status, account_id });
+        set({ transactions: get().transactions.map((t) => (t.id === id ? { ...t, status, account_id } : t)) });
         return ok;
       } catch (e) {
         return fail(e);

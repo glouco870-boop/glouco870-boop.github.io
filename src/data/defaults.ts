@@ -41,3 +41,5 @@ export const IMPORT_CATEGORY_STYLE: Record<string, { color: string; icon: string
 
 /** Conta arquivada que recebe o histórico importado sem alterar os saldos reais. */
 export const HISTORY_ACCOUNT_NAME = 'Histórico (planilha)';
+/** Conta criada sozinha quando a família não cadastrou nenhuma. */
+export const HOUSE_ACCOUNT_NAME = 'Casa';
