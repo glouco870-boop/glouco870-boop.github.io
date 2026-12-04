@@ -18,7 +18,7 @@ import { openEntry } from '@/components/forms/EntryModal';
 export default function Dashboard() {
   const [month, setMonth] = useState<MonthKey>(currentMonth());
   const { accounts, transactions, categories, household } = useFinance();
-  const { available, reserve } = useBalances();
+  const { reserve } = useBalances();
   const { plan, alerts } = usePlan(month);
   const navigate = useNavigate();
 
@@ -53,11 +53,12 @@ export default function Dashboard() {
       {/* ── Saldos ── */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.4fr_1fr]">
         <Card className="p-5 sm:p-6">
-          <div className="flex items-center gap-2 text-[13px] text-muted"><Wallet className="size-4" /> Saldo disponível nas contas</div>
+          {/* Saldo = só o que foi lançado no mês escolhido (receitas − despesas). A Caixinha fica separada. */}
+          <div className="flex items-center gap-2 text-[13px] text-muted"><Wallet className="size-4" /> Saldo do mês</div>
           <p className="num mt-2 text-[34px] font-semibold leading-none tracking-tight sm:text-[40px]">
-            <Money cents={available} tone={available < 0 ? 'neg' : 'none'} />
+            <Money cents={t.net} tone={t.net < 0 ? 'neg' : 'none'} />
           </p>
-          <p className="mt-2 text-xs text-muted">{accounts.filter((a) => !a.archived).length} conta(s) · não inclui a Caixinha</p>
+          <p className="mt-2 text-xs text-muted">{formatMoney(t.income)} de receitas − {formatMoney(t.expense)} de despesas · a Caixinha não entra</p>
           <div className={cn('mt-5 flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-[13px]', verdict.tone === 'pos' ? 'bg-pos-soft text-pos' : verdict.tone === 'neg' ? 'bg-neg-soft text-neg' : 'bg-subtle text-ink-2')}>
             <span className="mt-1 size-2 shrink-0 rounded-full bg-current" />
             {verdict.text}
@@ -119,15 +120,9 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Evolução financeira" subtitle="Saldo ao fim de cada mês" />
+          <CardHeader title="Saldo de cada mês" subtitle="Receitas − despesas lançadas no mês (sem a Caixinha)" />
           <div className="px-3 pb-4">
-            <TrendLines
-              data={series}
-              series={[
-                { key: 'netWorth', name: 'Patrimônio (contas + Caixinha)', color: SERIES.net },
-                { key: 'available', name: 'Contas', color: SERIES.available, dashed: true },
-              ]}
-            />
+            <TrendLines data={series} series={[{ key: 'net', name: 'Saldo do mês', color: SERIES.net }]} />
           </div>
         </Card>
         <Card>
